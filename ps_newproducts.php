@@ -25,6 +25,7 @@
 */
 
 use PrestaShop\PrestaShop\Adapter\Image\ImageRetriever;
+use PrestaShop\PrestaShop\Adapter\Presenter\Product\ProductListingPresenter;
 use PrestaShop\PrestaShop\Adapter\Product\PriceFormatter;
 use PrestaShop\PrestaShop\Adapter\Product\ProductColorsRetriever;
 use PrestaShop\PrestaShop\Core\Module\WidgetInterface;
@@ -46,7 +47,7 @@ class Ps_NewProducts extends Module implements WidgetInterface
         $this->need_instance = 0;
 
         $this->ps_versions_compliancy = [
-            'min' => '1.7.4.0',
+            'min' => '8.2.0',
             'max' => _PS_VERSION_,
         ];
 
@@ -196,40 +197,23 @@ class Ps_NewProducts extends Module implements WidgetInterface
         $assembler = new ProductAssembler($this->context);
         $presenterFactory = new ProductPresenterFactory($this->context);
         $presentationSettings = $presenterFactory->getPresentationSettings();
-        if (version_compare(_PS_VERSION_, '1.7.5', '>=')) {
-            $presenter = new \PrestaShop\PrestaShop\Adapter\Presenter\Product\ProductListingPresenter(
-                new ImageRetriever(
-                    $this->context->link
-                ),
-                $this->context->link,
-                new PriceFormatter(),
-                new ProductColorsRetriever(),
-                $this->context->getTranslator()
-            );
-        } else {
-            $presenter = new \PrestaShop\PrestaShop\Core\Product\ProductListingPresenter(
-                new ImageRetriever(
-                    $this->context->link
-                ),
-                $this->context->link,
-                new PriceFormatter(),
-                new ProductColorsRetriever(),
-                $this->context->getTranslator()
-            );
-        }
+        $presenter = new ProductListingPresenter(
+            new ImageRetriever(
+                $this->context->link
+            ),
+            $this->context->link,
+            new PriceFormatter(),
+            new ProductColorsRetriever(),
+            $this->context->getTranslator()
+        );
 
         // Now, we can present the products for the template.
         $products_for_template = [];
         if (is_array($newProducts)) {
-            // Assemble & present in bulk or separately, depending on core version
-            $assembleInBulk = method_exists($assembler, 'assembleProducts');
-            if ($assembleInBulk) {
-                $newProducts = $assembler->assembleProducts($newProducts);
-            }
-            foreach ($newProducts as $rawProduct) {
+            foreach ($assembler->assembleProducts($newProducts) as $rawProduct) {
                 $products_for_template[] = $presenter->present(
                     $presentationSettings,
-                    ($assembleInBulk ? $rawProduct : $assembler->assembleProduct($rawProduct)),
+                    $rawProduct,
                     $this->context->language
                 );
             }
